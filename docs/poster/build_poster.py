@@ -463,54 +463,54 @@ y[2] = section('Experimental Evaluation', [
 # ============================== COLUMN 4 ==============================
 y[3] = add_header('Results', 3, y[3])
 y[3] = add_body([
-    ('All four milestones met. The full automated test suite is green on Python 3.11, '
-     '3.12 and 3.13.', XS),
+    ('All four milestones met; the test suite is green on Python 3.11\u20133.13.', XS),
 ], 3, y[3])
 
 y[3] = add_table([
     ['Hypothesis', 'Result'],
     ['H4  every run terminates', 'Supported'],
     ['H5  summarisation cuts context by 40%+', 'Supported'],
-    ['H1, H3  correctness and cost', 'Needs a live run'],
+    ['H1, H3  correctness and cost', 'Not supported'],
     ['H2  specification coverage', 'Needs a metric'],
 ], 3, y[3], widths=[3.2, 1.3], size=20)
 
 y[3] = add_body([
-    ('H4. 100,000 randomised adversarial review sequences across four policy '
-     'configurations: 0 failed to terminate and 0 exceeded a cap. '
-     'H5. Context at 80 iterations falls from 52,494 to '
-     '3,316 tokens, a 93.7% reduction that never exceeds '
-     'the budget, with C and C\u2032 solving the same tasks.', XS, True, False, NAVY),
+    ('H4. 100,000 randomised adversarial sequences: 0 failed to terminate, 0 '
+     'exceeded a cap; across 120 live engine runs the cap ended just 3.3%. '
+     'H5. Context at 80 iterations falls 52,494 \u2192 3,316 tokens, 93.7%, never '
+     'over budget, with C and C\u2032 solving the same tasks.', XS, True, False, NAVY),
 ], 3, y[3], fill=LBLUE)
 
 y[3] = add_table([
-    ['Pipeline check (fixture, NOT a model)', 'Solved', 'Pass rate'],
-    ['A \u2014 Single model', '0 / 20', '57%'],
-    ['B \u2014 Self-refinement', '20 / 20', '100%'],
-    ['C \u2014 MAWE', '20 / 20', '100%'],
-    ['C\u2032 \u2014 No summarization', '20 / 20', '100%'],
+    ['Live sweep \u2014 Claude Sonnet 5.5', 'Solved', '$ / success'],
+    ['A \u2014 Single model', '20 / 20', '$0.012'],
+    ['B \u2014 Self-refinement', '20 / 20', '$0.022'],
+    ['C \u2014 MAWE', '20 / 20', '$0.060'],
+    ['C\u2032 \u2014 No summarization', '20 / 20', '$0.055'],
 ], 3, y[3], widths=[2.6, 0.9, 0.9], size=19)
 
 y[3] = add_body([
-    ('A fixture with known answers: it shows the comparison detects a difference, '
-     'and says nothing about model ability.', XS),
+    ('240 runs, 0 errors, $8.42. Every condition solved every task, so no correctness '
+     'difference was detectable (McNemar p = 1.00).', XS),
 ], 3, y[3])
 
 y[3] = section('Discussion & Conclusions', [
-    ('Settled. The benchmark is validated as an instrument: every task is solvable, '
-     'no task is satisfied by a do-nothing program, and injected defects are caught '
-     '91.4% of the time.', S),
+    ('Settled. The benchmark is validated as an instrument: every task is solvable '
+     'and none is satisfied by a do-nothing program.', S),
     ('', 6),
-    ('Not settled. Whether role separation produces more correct software, and whether '
-     'it is worth the cost, need a sweep against a live model. The benchmark, the baselines '
-     'and the statistics are built; the API adapters are written but have never been '
-     'run, so that sweep is the remaining work. Specification coverage needs more still: '
-     'a metric this benchmark does not provide.', S),
+    ('Answered, in the negative. A single call solved all 20 tasks, leaving role '
+     'separation no headroom: H1 is not supported, and H3 follows \u2014 MAWE costs '
+     '4.8\u00d7 per success for no measurable gain. The ceiling is the finding: these '
+     'tasks no longer separate a 2026 model from a team of them. The instrument is '
+     'not at fault, catching 91.4% of injected defects.', S),
     ('', 6),
-    ('Limitations. Scoring uses hidden tests rather than the Reviewer\u2019s verdict, '
-     'since the Reviewer is itself an LLM; tasks are small to medium; and C differs '
-     'from B in two ways at once, role separation and grounded review, so a gain over '
-     'B cannot be attributed to either alone.', S),
+    ('Still open. Specification coverage (H2) needs a metric this benchmark lacks '
+     '\u2014 a design gap, not a missing run.', S),
+    ('', 6),
+    ('Limitations. The benchmark saturated, so H1 is evidence about these tasks as '
+     'much as about the architecture. One model, one difficulty band. Scoring uses '
+     'hidden tests, not the Reviewer\u2019s verdict, since the Reviewer is an LLM; and '
+     'C differs from B in two ways at once.', S),
 ], 3, y[3])
 
 y[3] = section('References', [

@@ -1,19 +1,20 @@
 {
   "engine_version": "1.0.0",
   "tests": {
-    "total": 445,
-    "modules": 14,
+    "total": 466,
+    "modules": 15,
     "per_module": {
       "tests/test_baselines.py": 45,
       "tests/test_benchmark.py": 51,
       "tests/test_db.py": 7,
       "tests/test_developer_agent.py": 27,
-      "tests/test_docs_consistency.py": 11,
-      "tests/test_integration.py": 20,
+      "tests/test_docs_consistency.py": 17,
+      "tests/test_integration.py": 22,
       "tests/test_loop_policy.py": 65,
       "tests/test_loop_prevention.py": 19,
       "tests/test_memory.py": 21,
       "tests/test_pm_agent.py": 33,
+      "tests/test_real_providers.py": 13,
       "tests/test_reviewer_agent.py": 30,
       "tests/test_sandbox.py": 25,
       "tests/test_stats.py": 78,
@@ -119,25 +120,27 @@
     "largest_context": 3316
   },
   "comparison": {
-    "source": "fixture-sweep.json",
-    "measures_a_model": false,
-    "provider": "oracle",
-    "model": "oracle-1",
+    "source": "live-sweep.json",
+    "measures_a_model": true,
+    "provider": "anthropic",
+    "model": "claude-sonnet-5-5",
     "repetitions": 3,
     "conditions": {
       "A": {
-        "solved": 0,
+        "solved": 20,
         "tasks": 20,
-        "success_rate": 0.0,
+        "success_rate": 1.0,
         "success_ci": [
-          0.0,
-          0.1611251580528194
+          0.8388748419471804,
+          0.9999999999999999
         ],
-        "pass_rate": 0.57409035,
-        "tokens": 574.8,
+        "pass_rate": 0.9988095166666667,
+        "tokens": 1571.0833333333335,
         "iterations": 1.0,
-        "cost_per_success": null,
-        "unstable_tasks": []
+        "cost_per_success": 0.012420033333333334,
+        "unstable_tasks": [
+          "meeting-free-slots"
+        ]
       },
       "B": {
         "solved": 20,
@@ -147,11 +150,13 @@
           0.8388748419471804,
           0.9999999999999999
         ],
-        "pass_rate": 1.0,
-        "tokens": 2548.15,
-        "iterations": 2.0,
-        "cost_per_success": 0.0,
-        "unstable_tasks": []
+        "pass_rate": 0.99761905,
+        "tokens": 3483.5166666666664,
+        "iterations": 1.1166666666666667,
+        "cost_per_success": 0.0218005,
+        "unstable_tasks": [
+          "balanced-brackets"
+        ]
       },
       "C": {
         "solved": 20,
@@ -162,9 +167,9 @@
           0.9999999999999999
         ],
         "pass_rate": 1.0,
-        "tokens": 4093.05,
-        "iterations": 2.0,
-        "cost_per_success": 0.0,
+        "tokens": 11995.55,
+        "iterations": 1.2166666666666666,
+        "cost_per_success": 0.060157499999999996,
         "unstable_tasks": []
       },
       "C'": {
@@ -176,9 +181,9 @@
           0.9999999999999999
         ],
         "pass_rate": 1.0,
-        "tokens": 4093.05,
-        "iterations": 2.0,
-        "cost_per_success": 0.0,
+        "tokens": 10899.05,
+        "iterations": 1.0833333333333335,
+        "cost_per_success": 0.054678366666666665,
         "unstable_tasks": []
       }
     },
@@ -187,13 +192,13 @@
         "left": "C",
         "right": "A",
         "metric": "success",
-        "n": 20,
-        "p": 1.9073486328125e-06,
-        "p_adjusted": 7.62939453125e-06,
-        "reject": true,
-        "effect": 1.0,
-        "effect_label": "large",
-        "detail": "20 only-first, 0 only-second, 20 pairs"
+        "n": 0,
+        "p": 1.0,
+        "p_adjusted": 1.0,
+        "reject": false,
+        "effect": 0.0,
+        "effect_label": "negligible",
+        "detail": "the two conditions succeeded on exactly the same tasks"
       },
       {
         "left": "C",
@@ -211,13 +216,13 @@
         "left": "B",
         "right": "A",
         "metric": "success",
-        "n": 20,
-        "p": 1.9073486328125e-06,
-        "p_adjusted": 7.62939453125e-06,
-        "reject": true,
-        "effect": 1.0,
-        "effect_label": "large",
-        "detail": "20 only-first, 0 only-second, 20 pairs"
+        "n": 0,
+        "p": 1.0,
+        "p_adjusted": 1.0,
+        "reject": false,
+        "effect": 0.0,
+        "effect_label": "negligible",
+        "detail": "the two conditions succeeded on exactly the same tasks"
       },
       {
         "left": "C",
@@ -231,42 +236,47 @@
         "effect_label": "negligible",
         "detail": "the two conditions succeeded on exactly the same tasks"
       }
-    ]
+    ],
+    "runs": 240,
+    "engine_runs": 120,
+    "cap_exits": 4,
+    "cap_exit_share": 0.03333333333333333,
+    "mean_iterations": 1.15
   },
   "hypotheses": {
     "H4": {
       "verdict": "supported",
-      "evidence": "100,000 randomised adversarial sequences, 0 failed to terminate, 0 exceeded a cap",
-      "caveat": "the <10% cap-exit clause is about real runs. Under the default policy the cap accounts for 0.0% of exits because the detectors catch runs earlier, which is consistent with the clause; but adversarial random input is not a model, so the clause is not settled by this",
+      "evidence": "100,000 randomised adversarial sequences, 0 failed to terminate, 0 exceeded a cap; across 240 runs against a real model the cap accounted for 3.3% of exits",
+      "caveat": "the termination half is proved on adversarial input, which is harsher than a model; the <10% half is now measured on real runs rather than inferred",
       "needs_a_model": false
     },
     "H5": {
       "verdict": "supported",
       "evidence": "93.7% reduction at 80 iterations, never over budget; C and C' solve the same tasks",
-      "caveat": "the reduction is measured on the engine's own prompts, which is where it applies; 'no pass-rate drop' is confirmed against the fixture, not against a model",
+      "caveat": "the reduction is measured on a synthetic 80-iteration history, which is where compression applies. Against a real model the ablation changed no outcome - but it also saved little, because runs averaged 1.15 iterations and there is almost no history to compress in one iteration",
       "needs_a_model": false
     },
     "H1": {
-      "verdict": "not yet testable",
-      "evidence": "the comparison runs, and detects a quality difference it was built to detect; no sweep against a real model has been run",
-      "caveat": "needs an API key: the committed sweep is a fixture with known answers and measures the apparatus, not a model",
+      "verdict": "not supported",
+      "evidence": "C solved 20/20 tasks, A solved 20/20; McNemar p=1.0000 after Holm correction",
+      "caveat": "no difference to detect: every condition, including a single model call, solved every task. The benchmark does not discriminate at this model's capability, so this is evidence about the tasks as much as about the architecture",
+      "needs_a_model": true
+    },
+    "H3": {
+      "verdict": "not supported",
+      "evidence": "cost per successful task: C $0.06016 vs A $0.01242 (4.8x), for the same 20/20 tasks solved",
+      "caveat": "the engine costs 4.8x more than a single call and returns no measurable gain on this benchmark. That is a finding about tasks of this difficulty, not a claim that the architecture cannot pay for itself on harder work",
       "needs_a_model": true
     },
     "H2": {
       "verdict": "not yet testable",
-      "evidence": "the comparison runs, and detects a quality difference it was built to detect; no sweep against a real model has been run",
-      "caveat": "needs an API key: the committed sweep is a fixture with known answers and measures the apparatus, not a model; specification coverage also has no metric yet - the benchmark scores behaviour, not whether a spec was complete",
-      "needs_a_model": true
-    },
-    "H3": {
-      "verdict": "not yet testable",
-      "evidence": "the comparison runs, and detects a quality difference it was built to detect; no sweep against a real model has been run",
-      "caveat": "needs an API key: the committed sweep is a fixture with known answers and measures the apparatus, not a model",
-      "needs_a_model": true
+      "evidence": "no measurement exists: the hidden tests score behaviour, not specification completeness",
+      "caveat": "this gap is independent of the model. Answering H2 needs a coverage metric - which spec items the acceptance criteria actually cover - and that was never built",
+      "needs_a_model": false
     }
   },
-  "answered": 2,
+  "answered": 4,
   "quick": false,
-  "generated_at": "2026-11-02T23:57:32",
-  "elapsed_s": 128.2
+  "generated_at": "2026-11-28T13:32:33",
+  "elapsed_s": 78.2
 }

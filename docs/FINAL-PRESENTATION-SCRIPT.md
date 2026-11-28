@@ -30,15 +30,23 @@ to say, so you are never typing while someone watches.
 > version: you give it a plain-English idea, and a team of AI agents plans it,
 > builds it, reviews it, and fixes it until it works.
 >
-> Before I show you anything, one thing up front. Everything is built and
-> tested, and two of our five hypotheses are answered by measurement. The
-> other three compare AI models against each other, and **we have not run that
-> comparison** — it needs a paid API key. The machinery for it is finished and
-> validated. I'll come back to that at the end."
+> Before I show you anything, one thing up front. We ran the full experiment
+> against a real model last week — 240 runs — and **our main hypothesis came
+> back negative.** A single AI call, with no agents and no review, solved all
+> twenty benchmark tasks. Our engine also solved all twenty, and cost nearly
+> five times as much. I'll explain what that means and why I think it is the
+> more interesting result."
 
-*Say the limitation here, in the first twenty seconds. If you raise it, it
-reads as rigour. If he finds it, it reads as an oversight. This single
-paragraph is the most important thing in the script.*
+*Say this in the first twenty seconds. A negative result you lead with reads
+as rigour; the same result discovered by your examiner on slide nine reads as
+something you hoped nobody would check. You ran a real experiment and
+reported what it said — that is the stronger position, and the script is built
+around saying so confidently rather than apologetically.*
+
+*If you are asked whether the project "worked": yes. The engine works, the
+benchmark works, the statistics work. What did not happen is the benchmark
+separating the conditions, because the tasks turned out to be easy enough that
+a 2026 model needs no help with them. That is a finding about the tasks.*
 
 ---
 

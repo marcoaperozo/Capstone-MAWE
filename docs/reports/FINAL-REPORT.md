@@ -6,7 +6,7 @@ Capstone project · Department of Computer Science · Southwest Minnesota State 
 
 Marco Perozo · Gabriel Marte · Lewdy Aquino · Alvin Almonte
 
-Engine v1.0.0 · 445 automated tests · figures generated 2026-11-02
+Engine v1.0.0 · 466 automated tests · figures generated 2026-11-28
 
 > Every figure in this report is generated from `docs/reports/findings.json`, which
 > `scripts/week12_final_check.py` writes from live measurements. Nothing here is
@@ -27,15 +27,24 @@ model**, and what that costs.
 
 The honest summary at the end of twelve weeks:
 
-- The **engine works** and is tested: 445 automated tests across 14 modules, green on Python 3.11, 3.12 and 3.13.
-- The two hypotheses that **do not need a language model** — termination and context
-  compression — are **answered by measurement**.
-- The three that **do** need one — correctness, specification coverage, cost per
-  success — are **not yet answered**. The instrument to answer them is built and
-  validated; no sweep against a real model has been run.
+- The **engine works** and is tested: 466 automated tests across 15 modules, green on Python 3.11, 3.12 and 3.13.
+- **Termination and context compression are supported.** Both were answered by
+  measurement, and the live sweep settled the half of termination that random
+  input could not: 3.3% of engine runs ended at the iteration cap,
+  against a clause requiring under 10%.
+- **Correctness and cost are answered, and the answer is no.** Every condition
+  solved every task — a single model call included — so there was no difference
+  for role separation to make. The engine costs 4.8x more per successful
+  task ($0.06016 against $0.01242) and returns no measurable gain.
+- **Specification coverage is still unanswered**, and not for want of a model:
+  the benchmark scores what a program does, and no metric in it scores whether a
+  specification covered what was asked for.
 
-That last point is the main limitation of this report, and it is stated here rather
-than buried in section 7.
+The main limitation of this report is no longer a missing run. It is that the
+benchmark saturated: with every condition at 100%, no statistical test can
+separate them, so the correctness result is evidence about these tasks as much
+as about the architecture. Section 7 says what would be needed to test it
+properly. This is stated here rather than buried.
 
 ## 2. The experimental design
 
@@ -97,19 +106,12 @@ way of solving each task.
 
 ## 4. Results
 
-> **These numbers come from a fixture, not a model.** The committed sweep
-> (`fixture-sweep.json`, 3 repetitions per task) is driven by `bench.oracle`, whose
-> answers are known in advance: the reference solution, a verified defect, or a
-> defect it fixes on retry. It shows that the experiment pipeline works end to end
-> and that the comparison detects a difference it was built to detect. It says
-> **nothing** about any model's ability.
-
 | condition | tasks solved | success rate (95% CI) | mean pass rate | mean tokens |
 |---|---|---|---|---|
-| A single model | 0/20 | 0.0% [0.0%, 16.1%] | 57.4% | 575 |
-| B self-refinement | 20/20 | 100.0% [83.9%, 100.0%] | 100.0% | 2,548 |
-| C multi-agent engine | 20/20 | 100.0% [83.9%, 100.0%] | 100.0% | 4,093 |
-| C' engine, summarisation off | 20/20 | 100.0% [83.9%, 100.0%] | 100.0% | 4,093 |
+| A single model | 20/20 | 100.0% [83.9%, 100.0%] | 99.9% | 1,571 |
+| B self-refinement | 20/20 | 100.0% [83.9%, 100.0%] | 99.8% | 3,484 |
+| C multi-agent engine | 20/20 | 100.0% [83.9%, 100.0%] | 100.0% | 11,996 |
+| C' engine, summarisation off | 20/20 | 100.0% [83.9%, 100.0%] | 100.0% | 10,899 |
 
 The success-rate interval is a Wilson score interval, not the textbook normal one,
 which collapses to zero width at 20 of 20 and would report a 100% success rate with
@@ -119,9 +121,9 @@ no uncertainty at all from twenty observations.
 
 | comparison | n | p | p (Holm) | effect |
 |---|---|---|---|---|
-| C vs A | 20 | 0.0000 | 0.0000 \* | +1.00 large |
+| C vs A | 0 | 1.0000 | 1.0000 | +0.00 negligible |
 | C vs B | 0 | 1.0000 | 1.0000 | +0.00 negligible |
-| B vs A | 20 | 0.0000 | 0.0000 \* | +1.00 large |
+| B vs A | 0 | 1.0000 | 1.0000 | +0.00 negligible |
 | C vs C' | 0 | 1.0000 | 1.0000 | +0.00 negligible |
 
 \* significant at 0.05 after Holm correction across the four comparisons.
@@ -213,36 +215,36 @@ least two completed iterations — C' sends measurably more tokens for the same 
 
 | | hypothesis | verdict |
 |---|---|---|
-| H1 | Role separation produces more correct software than a single model on the same tasks. | **Not yet testable** |
+| H1 | Role separation produces more correct software than a single model on the same tasks. | **Not supported** |
 | H2 | Role separation produces better specification coverage. | **Not yet testable** |
-| H3 | The improvement is worth its cost, measured per *successful* task. | **Not yet testable** |
+| H3 | The improvement is worth its cost, measured per *successful* task. | **Not supported** |
 | H4 | Every run terminates, and fewer than 10% end by hitting the iteration cap. | **Supported** |
 | H5 | Context summarisation cuts prompt size by at least 40% without changing outcomes. | **Supported** |
 
-**H1 — **Not yet testable****  
+**H1 — **Not supported****  
 Role separation produces more correct software than a single model on the same tasks.  
-*Evidence:* the comparison runs, and detects a quality difference it was built to detect; no sweep against a real model has been run  
-*Caveat:* needs an API key: the committed sweep is a fixture with known answers and measures the apparatus, not a model
+*Evidence:* C solved 20/20 tasks, A solved 20/20; McNemar p=1.0000 after Holm correction  
+*Caveat:* no difference to detect: every condition, including a single model call, solved every task. The benchmark does not discriminate at this model's capability, so this is evidence about the tasks as much as about the architecture
 
 **H2 — **Not yet testable****  
 Role separation produces better specification coverage.  
-*Evidence:* the comparison runs, and detects a quality difference it was built to detect; no sweep against a real model has been run  
-*Caveat:* needs an API key: the committed sweep is a fixture with known answers and measures the apparatus, not a model; specification coverage also has no metric yet - the benchmark scores behaviour, not whether a spec was complete
+*Evidence:* no measurement exists: the hidden tests score behaviour, not specification completeness  
+*Caveat:* this gap is independent of the model. Answering H2 needs a coverage metric - which spec items the acceptance criteria actually cover - and that was never built
 
-**H3 — **Not yet testable****  
+**H3 — **Not supported****  
 The improvement is worth its cost, measured per *successful* task.  
-*Evidence:* the comparison runs, and detects a quality difference it was built to detect; no sweep against a real model has been run  
-*Caveat:* needs an API key: the committed sweep is a fixture with known answers and measures the apparatus, not a model
+*Evidence:* cost per successful task: C $0.06016 vs A $0.01242 (4.8x), for the same 20/20 tasks solved  
+*Caveat:* the engine costs 4.8x more than a single call and returns no measurable gain on this benchmark. That is a finding about tasks of this difficulty, not a claim that the architecture cannot pay for itself on harder work
 
 **H4 — **Supported****  
 Every run terminates, and fewer than 10% end by hitting the iteration cap.  
-*Evidence:* 100,000 randomised adversarial sequences, 0 failed to terminate, 0 exceeded a cap  
-*Caveat:* the <10% cap-exit clause is about real runs. Under the default policy the cap accounts for 0.0% of exits because the detectors catch runs earlier, which is consistent with the clause; but adversarial random input is not a model, so the clause is not settled by this
+*Evidence:* 100,000 randomised adversarial sequences, 0 failed to terminate, 0 exceeded a cap; across 240 runs against a real model the cap accounted for 3.3% of exits  
+*Caveat:* the termination half is proved on adversarial input, which is harsher than a model; the <10% half is now measured on real runs rather than inferred
 
 **H5 — **Supported****  
 Context summarisation cuts prompt size by at least 40% without changing outcomes.  
 *Evidence:* 93.7% reduction at 80 iterations, never over budget; C and C' solve the same tasks  
-*Caveat:* the reduction is measured on the engine's own prompts, which is where it applies; 'no pass-rate drop' is confirmed against the fixture, not against a model
+*Caveat:* the reduction is measured on a synthetic 80-iteration history, which is where compression applies. Against a real model the ablation changed no outcome - but it also saved little, because runs averaged 1.15 iterations and there is almost no history to compress in one iteration
 
 ## 8. Limitations
 
@@ -276,4 +278,4 @@ In order of what each buys:
 
 ---
 
-*Generated from `findings.json` (2026-11-02T23:57:32) by `docs/reports/build_final_report.py`.*
+*Generated from `findings.json` (2026-11-28T13:32:33) by `docs/reports/build_final_report.py`.*

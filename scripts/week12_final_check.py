@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import pathlib
 import random
 import subprocess
 import sys
@@ -52,7 +53,12 @@ from mawe.memory import MemoryManager  # noqa: E402
 
 LINE = "=" * 96
 FINDINGS = ROOT / "docs" / "reports" / "findings.json"
-SWEEP = ROOT / "docs" / "results" / "fixture-sweep.json"
+#: The sweep the report is built from. The live sweep is the default because
+#: it is the one that answers H1 and H3; `--sweep` selects another, and
+#: `fixture-sweep.json` is still there for the pipeline-validation story.
+LIVE_SWEEP = ROOT / "docs" / "results" / "live-sweep.json"
+FIXTURE_SWEEP = ROOT / "docs" / "results" / "fixture-sweep.json"
+SWEEP = LIVE_SWEEP
 STRESS_RUNS = 25_000          # per configuration; 4 configurations
 
 results = []
@@ -336,19 +342,20 @@ def compression():
 
 
 # =========================================================== 6 the sweep
-def comparison():
+def comparison(path=None):
     section("6 - the four-condition comparison")
-    if not SWEEP.exists():
-        check("a saved sweep is available", False, f"{SWEEP} is missing")
+    sweep = pathlib.Path(path) if path else SWEEP
+    if not sweep.exists():
+        check("a saved sweep is available", False, f"{sweep} is missing")
         return
 
-    rows = from_json(SWEEP)
-    with open(SWEEP, encoding="utf-8") as handle:
+    rows = from_json(sweep)
+    with open(sweep, encoding="utf-8") as handle:
         metadata = json.load(handle).get("metadata", {})
     built = reporting.build(rows, metadata=metadata)
 
     measures_model = bool(metadata.get("measures_a_model"))
-    print(f"  source     : {SWEEP.name}")
+    print(f"  source     : {sweep.name}")
     print(f"  provider   : {metadata.get('provider')} / "
           f"{metadata.get('model')}")
     print(f"  measures a model: {'yes' if measures_model else 'NO (fixture)'}")
@@ -395,14 +402,35 @@ def comparison():
             "detail": item.test.detail,
         })
 
+    # Run-level facts the hypothesis scorecard needs. These are deliberately
+    # counted over runs, not tasks: "under 10% exit by hitting the cap" is a
+    # claim about what happens when the engine runs, and averaging it into
+    # tasks first would hide exactly the runs it is about.
+    engine_rows = [r for r in rows if r.condition in ("C", "C'")]
+    caps = sum(1 for r in engine_rows
+               if r.termination_reason == "iteration_cap")
+    cap_share = caps / len(engine_rows) if engine_rows else 0.0
+    mean_iterations = (sum(r.iterations for r in engine_rows)
+                       / len(engine_rows)) if engine_rows else 0.0
+    print(f"  engine runs: {len(engine_rows)}, {caps} ended at the iteration "
+          f"cap ({cap_share * 100:.1f}%), mean {mean_iterations:.2f} "
+          f"iterations")
+    check("under 10% of engine runs end at the cap", cap_share < 0.10,
+          f"{cap_share * 100:.1f}% of {len(engine_rows)} runs")
+
     findings["comparison"] = {
-        "source": SWEEP.name,
+        "source": sweep.name,
         "measures_a_model": measures_model,
         "provider": metadata.get("provider"),
         "model": metadata.get("model"),
         "repetitions": built.repetitions,
         "conditions": per_condition,
         "success_comparisons": comparisons,
+        "runs": len(rows),
+        "engine_runs": len(engine_rows),
+        "cap_exits": caps,
+        "cap_exit_share": cap_share,
+        "mean_iterations": mean_iterations,
     }
 
 
@@ -420,22 +448,42 @@ def scorecard():
     section("7 - the hypothesis scorecard")
     verdicts = {}
 
-    # H4 - answered by the stress test, which needs no model
+    # H4 - the stress test proves termination; the sweep settles the rest.
+    #
+    # The hypothesis has two clauses and they need different evidence. That
+    # every run terminates is a property of the policy, and adversarial
+    # random input tests it harder than a model would. But "under 10% exit by
+    # cap" is a claim about real runs, and random input cannot speak to it -
+    # it was the open half of H4 until a model actually ran.
     stress = findings.get("termination", {})
     h4_terminates = stress.get("non_terminating") == 0 and \
         stress.get("over_cap") == 0
+
+    live = findings.get("comparison", {})
+    live_caps = live.get("cap_exit_share") if live.get("measures_a_model") \
+        else None
+    h4_under_cap = live_caps is None or live_caps < 0.10
+
     verdicts["H4"] = {
-        "verdict": "supported" if h4_terminates else "unsupported",
+        "verdict": ("supported" if h4_terminates and h4_under_cap
+                    else "unsupported"),
         "evidence": (f"{stress.get('runs', 0):,} randomised adversarial "
                      f"sequences, {stress.get('non_terminating')} failed to "
-                     f"terminate, {stress.get('over_cap')} exceeded a cap"),
+                     f"terminate, {stress.get('over_cap')} exceeded a cap"
+                     + (f"; across {live.get('runs', 0)} runs against a real "
+                        f"model the cap accounted for {live_caps * 100:.1f}% "
+                        f"of exits" if live_caps is not None else "")),
         "caveat": (
-            "the <10% cap-exit clause is about real runs. Under the default "
-            f"policy the cap accounts for "
-            f"{stress.get('default_cap_share', 0) * 100:.1f}% of exits "
-            f"because the detectors catch runs earlier, which is consistent "
-            f"with the clause; but adversarial random input is not a model, "
-            f"so the clause is not settled by this"),
+            ("the termination half is proved on adversarial input, which is "
+             "harsher than a model; the <10% half is now measured on real "
+             "runs rather than inferred")
+            if live_caps is not None else
+            ("the <10% cap-exit clause is about real runs. Under the default "
+             f"policy the cap accounts for "
+             f"{stress.get('default_cap_share', 0) * 100:.1f}% of exits "
+             f"because the detectors catch runs earlier, which is consistent "
+             f"with the clause; but adversarial random input is not a model, "
+             f"so the clause is not settled by this")),
         "needs_a_model": False,
     }
 
@@ -450,34 +498,108 @@ def scorecard():
         "evidence": (f"{comp.get('best_reduction', 0) * 100:.1f}% reduction "
                      f"at 80 iterations, never over budget; C and C' solve "
                      f"the same tasks"),
-        "caveat": ("the reduction is measured on the engine's own prompts, "
-                   "which is where it applies; 'no pass-rate drop' is "
-                   "confirmed against the fixture, not against a model"),
+        "caveat": (
+            ("the reduction is measured on a synthetic 80-iteration history, "
+             "which is where compression applies. Against a real model the "
+             "ablation changed no outcome - but it also saved little, "
+             "because runs averaged "
+             f"{live.get('mean_iterations', 0):.2f} iterations and there is "
+             "almost no history to compress in one iteration")
+            if live.get("measures_a_model") else
+            ("the reduction is measured on the engine's own prompts, which "
+             "is where it applies; 'no pass-rate drop' is confirmed against "
+             "the fixture, not against a model")),
         "needs_a_model": False,
     }
 
-    # H1, H2, H3 - the instrument is ready; the measurement is not
-    measures_model = findings.get("comparison", {}).get("measures_a_model")
-    for key in ("H1", "H2", "H3"):
-        verdicts[key] = {
-            "verdict": "measured" if measures_model else "not yet testable",
-            "evidence": ("the comparison runs, and detects a quality "
-                         "difference it was built to detect; no sweep "
-                         "against a real model has been run"),
-            "caveat": ("needs an API key: the committed sweep is a fixture "
-                       "with known answers and measures the apparatus, not "
-                       "a model"),
+    # H1 and H3 - answered from the sweep when it measured a real model.
+    #
+    # Both verdicts are derived here rather than written down, for the same
+    # reason every other figure is: a hypothesis whose verdict is typed in by
+    # hand is a claim about the author, not about the data. If a later sweep
+    # produces a different answer, this says so without anyone remembering to
+    # edit it.
+    comparison = findings.get("comparison", {})
+    measures_model = bool(comparison.get("measures_a_model"))
+    conditions = comparison.get("conditions", {})
+    tests = {(c["left"], c["right"]): c
+             for c in comparison.get("success_comparisons", [])
+             if c.get("metric") == "success"}
+
+    if measures_model and "A" in conditions and "C" in conditions:
+        a, c = conditions["A"], conditions["C"]
+        c_vs_a = tests.get(("C", "A"))
+        beats_a = bool(c_vs_a and c_vs_a.get("reject")
+                       and c.get("solved", 0) > a.get("solved", 0))
+
+        verdicts["H1"] = {
+            "verdict": "supported" if beats_a else "not supported",
+            "evidence": (
+                f"C solved {c['solved']}/{c['tasks']} tasks, A solved "
+                f"{a['solved']}/{a['tasks']}"
+                + (f"; McNemar p={c_vs_a['p_adjusted']:.4f} after Holm "
+                   f"correction" if c_vs_a else "")),
+            "caveat": (
+                "" if beats_a else
+                "no difference to detect: every condition, including a "
+                "single model call, solved every task. The benchmark does "
+                "not discriminate at this model's capability, so this is "
+                "evidence about the tasks as much as about the architecture"),
             "needs_a_model": True,
         }
-    # H2 has a second, independent gap worth naming
-    verdicts["H2"]["caveat"] += ("; specification coverage also has no "
-                                 "metric yet - the benchmark scores "
-                                 "behaviour, not whether a spec was complete")
+
+        # H3 asks whether the improvement is worth its cost. With no
+        # improvement the cost ratio settles it, and the ratio is the useful
+        # number either way.
+        ratio = (c["cost_per_success"] / a["cost_per_success"]
+                 if a.get("cost_per_success") else None)
+        verdicts["H3"] = {
+            "verdict": "supported" if beats_a else "not supported",
+            "evidence": (
+                f"cost per successful task: C ${c['cost_per_success']:.5f} "
+                f"vs A ${a['cost_per_success']:.5f}"
+                + (f" ({ratio:.1f}x)" if ratio else "")
+                + f", for the same {c['solved']}/{c['tasks']} tasks solved"),
+            "caveat": (
+                "" if beats_a else
+                f"the engine costs {ratio:.1f}x more than a single call and "
+                f"returns no measurable gain on this benchmark. That is a "
+                f"finding about tasks of this difficulty, not a claim that "
+                f"the architecture cannot pay for itself on harder work"
+                if ratio else ""),
+            "needs_a_model": True,
+        }
+    else:
+        for key in ("H1", "H3"):
+            verdicts[key] = {
+                "verdict": "not yet testable",
+                "evidence": ("the comparison runs, and detects a quality "
+                             "difference it was built to detect; no sweep "
+                             "against a real model has been run"),
+                "caveat": ("needs an API key: the committed sweep is a "
+                           "fixture with known answers and measures the "
+                           "apparatus, not a model"),
+                "needs_a_model": True,
+            }
+
+    # H2 is not blocked on a model. It is blocked on a metric that was never
+    # built: the benchmark scores what a program does, and nothing in it
+    # scores whether a specification covered what was asked for. A sweep
+    # cannot answer a question the instrument does not ask.
+    verdicts["H2"] = {
+        "verdict": "not yet testable",
+        "evidence": ("no measurement exists: the hidden tests score "
+                     "behaviour, not specification completeness"),
+        "caveat": ("this gap is independent of the model. Answering H2 needs "
+                   "a coverage metric - which spec items the acceptance "
+                   "criteria actually cover - and that was never built"),
+        "needs_a_model": False,
+    }
 
     for key in ("H1", "H2", "H3", "H4", "H5"):
         item = verdicts[key]
         mark = {"supported": "SUPPORTED", "unsupported": "UNSUPPORTED",
-                "measured": "MEASURED",
+                "not supported": "NOT SUPPORTED", "measured": "MEASURED",
                 "not yet testable": "NOT YET TESTABLE"}[item["verdict"]]
         print(f"  {key}  {mark:<18}{HYPOTHESES[key]}")
         print(f"        evidence: {item['evidence']}")
@@ -485,15 +607,30 @@ def scorecard():
             print(f"        caveat  : {item['caveat']}")
         print()
 
+    # A hypothesis answered in the negative is answered. Counting only the
+    # supported ones would make the scorecard improve by failing to measure.
     answered = sum(1 for v in verdicts.values()
-                   if v["verdict"] in ("supported", "measured"))
+                   if v["verdict"] in ("supported", "unsupported",
+                                       "not supported", "measured"))
     check("the hypotheses that need no model are answered",
           verdicts["H4"]["verdict"] == "supported"
           and verdicts["H5"]["verdict"] == "supported",
           "H4 and H5 supported by measurement")
-    check("the hypotheses that need a model say so plainly",
-          all(verdicts[k]["needs_a_model"] for k in ("H1", "H2", "H3")),
-          "H1, H2 and H3 are labelled not yet testable")
+    # Not "every hypothesis is supported" - that would be a check on the
+    # result rather than on the reporting. What has to hold is that each one
+    # carries a verdict backed by a measurement, or names the gap.
+    check("every hypothesis has a verdict or a named gap",
+          all(verdicts[k]["verdict"] in
+              ("supported", "not supported", "not yet testable")
+              and (verdicts[k]["evidence"] or verdicts[k]["caveat"])
+              for k in ("H1", "H2", "H3", "H4", "H5")),
+          ", ".join(f"{k}={verdicts[k]['verdict']}"
+                    for k in ("H1", "H2", "H3", "H4", "H5")))
+    check("an unanswered hypothesis says why",
+          all(verdicts[k]["caveat"]
+              for k in ("H1", "H2", "H3", "H4", "H5")
+              if verdicts[k]["verdict"] != "supported"),
+          "each non-supported verdict names its limitation")
 
     findings["hypotheses"] = verdicts
     findings["answered"] = answered
@@ -502,6 +639,9 @@ def scorecard():
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--quick", action="store_true")
+    parser.add_argument("--sweep", default=None,
+                        help="results file to build the report from "
+                             "(default: docs/results/live-sweep.json)")
     parser.add_argument("--no-write", action="store_true")
     args = parser.parse_args(argv)
 
@@ -518,7 +658,7 @@ def main(argv=None) -> int:
     benchmark_validity(args.quick)
     termination(args.quick)
     compression()
-    comparison()
+    comparison(args.sweep)
     scorecard()
 
     findings["quick"] = args.quick

@@ -234,6 +234,10 @@ deterministic policy and memory simulations.
 | 3. Memory & state | 6–8 | Loop hardening, summarisation, integration, web UI (M3) | done — v1.0 |
 | 4. Testing & evaluation | 9–12 | Benchmark suite, baselines, final report (M4) | done — M4 |
 
-H4 (termination) and H5 (compression) are answered by measurement. H1–H3
-need a real model and are marked *not yet testable*; see
+H4 (termination) and H5 (compression) are supported by measurement. H1
+(correctness) and H3 (cost per success) were answered by a live 240-run sweep
+and are **not supported**: every condition solved every task, so there was no
+difference to find, and the engine costs 4.8× a single call. H2 (specification
+coverage) remains *not yet testable* — it needs a coverage metric that was
+never built, not a model. See
 [`docs/reports/FINAL-REPORT.md`](reports/FINAL-REPORT.md).

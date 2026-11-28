@@ -24,13 +24,14 @@ poster.
 
 The best way to say it:
 
-> "Everything is built and tested, and two of our five hypotheses are answered
-> by measurement. The other three compare AI models, and we haven't run that
-> comparison yet because it needs a paid API key. The machinery to run it is
-> finished — that's about an hour of compute once we have the key."
+> "We ran the full comparison against a real model: 240 runs, no errors. Our
+> main hypothesis was not supported — a single model call solved all twenty
+> tasks, so our engine had nothing to improve on, and it costs 4.8 times more
+> per success. The benchmark saturated. That is a result about the tasks as
+> much as about the architecture."
 
-Say it early. A limitation you raise yourself reads as rigour; the same
-limitation found by your examiner reads as an oversight.
+Say it early. A negative result you lead with reads as rigour; the same result
+found by your examiner reads as something you were hoping to skip past.
 
 ---
 

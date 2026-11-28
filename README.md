@@ -264,29 +264,58 @@ and the implementations are verified rather than assumed.
 
 ## Where the project ended up
 
+A live sweep against `claude-sonnet-5-5` — 20 tasks, 4 conditions, 3
+repetitions, 240 runs, 0 errors, $8.42 — was run on 28 November 2026. It is
+committed as `docs/results/live-sweep.json` and every figure below comes from
+it.
+
 | | hypothesis | verdict |
 |---|---|---|
 | H4 | every run terminates; under 10% exit by cap | **supported** |
 | H5 | summarisation cuts context ≥40% without changing outcomes | **supported** |
-| H1 | role separation produces more correct software | **not yet testable** |
+| H1 | role separation produces more correct software | **not supported** |
 | H2 | role separation produces better spec coverage | **not yet testable** |
-| H3 | the improvement is worth its cost per success | **not yet testable** |
+| H3 | the improvement is worth its cost per success | **not supported** |
 
-H1–H3 need a sweep against a real model, and no such sweep has been run. The
-instrument that answers them is built and validated — the benchmark, the
-baselines, the scoring, the statistics — and the path to a live run is in
-place: the Anthropic adapter is covered by tests against a fake SDK
-(`tests/test_real_providers.py`), pricing is resolved from the model that
-actually ran, and the sweep checkpoints every finished run so an interruption
-does not throw away what it has already paid for. What remains is a funded key
-and about an hour of wall clock. Start with `python scripts/live_smoke.py`,
-which spends a few cents to prove the chain end to end before the sweep is
-launched.
+**H1 and H3 are answered, and the answer is no.** All four conditions solved
+all 20 tasks. A single model call, with no review and no second agent, scored
+100%, so there was no difference for the engine to make: McNemar p = 1.0000.
+The engine costs **4.8× more per successful task** than that single call
+($0.0602 against $0.0124) and buys nothing measurable.
 
-Those adapters have still never executed against a live API. A fake SDK
-catches the shape of a call, not what a real endpoint does with it. That is
-the project's main limitation and the first thing
-[`docs/reports/FINAL-REPORT.md`](docs/reports/FINAL-REPORT.md) says.
+The honest reading is that this is evidence about the benchmark as much as
+about the architecture. These 20 tasks were pitched at a level where a 2026
+frontier model does not need help, so the design cannot discriminate between
+the conditions — a ceiling effect, not a refutation of multi-agent review. The
+instrument is sound and would detect a difference if one existed: the mutation
+study shows it catches injected defects 91.4% of the time, and the fixture
+sweep shows it separates a deliberately weak condition from a strong one. What
+it cannot do is find a gap that is not there.
+
+One result does point the engine's way, and it is too small to lean on: across
+120 engine runs (C and C′) every single one succeeded, while A and B each
+failed one of 60. At that sample size 0/60 against 1/60 is nowhere near
+significance, and it is reported here as an observation, not a finding.
+
+**H4 was half-settled before this sweep and is now complete.** Termination was
+already proven on 100,000 adversarial sequences, but the "<10% exit by cap"
+clause is a claim about real runs, and random input is not a model. Across 120
+engine runs the cap accounted for **3.3%** of exits.
+
+**H5 holds, with a caveat the live data adds.** Compression still cuts a long
+context by 93.7% and the ablation changed no outcome. But runs averaged 1.15
+iterations, and a single iteration has almost no history to compress, so on
+this benchmark the mechanism rarely engaged: C and C′ differ by 10% in tokens,
+p = 0.73.
+
+**H2 is the one gap that is nobody's fault but ours.** It is not blocked on a
+model or a key. The benchmark scores what a program does, and no metric in it
+scores whether a specification covered what was asked for. Answering H2 needs
+a coverage measure that was never built.
+
+The adapters now have run against a live API, which removes the limitation
+this section used to lead with. What remains is that the conclusions are
+drawn from one model, one benchmark, and one difficulty band.
 
 Every figure in the report and its deck is generated from
 `docs/reports/findings.json`, which `scripts/week12_final_check.py` writes from

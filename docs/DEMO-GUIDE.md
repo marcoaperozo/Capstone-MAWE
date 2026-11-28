@@ -126,8 +126,9 @@ python scripts/week12_final_check.py
 
 The M4 gate. Re-measures everything and writes `docs/reports/findings.json`,
 which the final report and deck are generated from. Finishes with the
-hypothesis scorecard: H4 and H5 supported, H1–H3 marked *not yet testable*
-because no model has been run.
+hypothesis scorecard: H4 and H5 supported, H1 and H3 **not supported** by
+the live sweep, H2 still *not yet testable* because no specification-coverage
+metric exists.
 
 ---
 

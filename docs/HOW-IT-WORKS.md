@@ -293,10 +293,17 @@ tests them perfectly. Some of them can *only* be tested this way — proving the
 no-progress exit fires requires something to return byte-identical code twice,
 and no real model will do that reliably.
 
-What it does **not** show is whether a real model writes good code. That needs
-an API key, and it has not been run. The benchmark for it is built and
-validated — 20 tasks, 181 hidden tests, four conditions, 240 runs — so what is
-missing is the key, not the code.
+What it does **not** show is whether a real model writes good code. That took
+a funded key, and it has now been run: 240 runs against `claude-sonnet-5-5` on
+28 November 2026, committed as `docs/results/live-sweep.json`.
+
+The answer was not the one the proposal expected. All four conditions solved
+all 20 tasks, so the engine could not demonstrate an advantage it had no room
+to show, and it costs 4.8× more per success than a single model call. The
+benchmark turned out to be pitched below the level where these architectures
+differ. That is worth saying plainly: the mock was never the reason H1 went
+unanswered, and running a real model did not rescue the hypothesis — it
+replaced a gap with a negative result, which is the better of the two.
 
 Run `python scripts/how_we_test.py` to see that argument demonstrated rather
 than asserted.

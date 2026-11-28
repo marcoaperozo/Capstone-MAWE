@@ -98,11 +98,15 @@ Alvin Almonte</p>
 <p>Everything for the presentation, in one file.</p>
 <table><tr><th>#</th><th>Document</th></tr>{rows}</table>
 <hr/>
-<p><b>One thing to state up front.</b> The engine, the benchmark and the
-comparison are built, tested and validated. Two of the five hypotheses are
-answered by measurement. The other three compare language models and have
-<b>not</b> been run: that needs a paid API key. The apparatus for it is
-complete.</p>
+<p><b>One thing to state up front.</b> The full comparison was run against
+Claude Sonnet 5.5 on 28 November 2026: 240 runs, 0 errors, $8.42. Four of the
+five hypotheses now have a verdict backed by measurement, and two of those
+verdicts are negative. Every condition - including a single model call with no
+agents at all - solved every benchmark task, so there was no correctness
+difference to detect, and the engine costs 4.8x more per success. The
+benchmark saturated at this model's capability. H2, specification coverage,
+remains unanswered for a different reason: no metric for it was ever
+built.</p>
 </body></html>"""
 
 

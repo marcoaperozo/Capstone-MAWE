@@ -35,7 +35,12 @@ CONDITION_NAMES = {
 
 VERDICT_LABEL = {
     "supported": "**Supported**",
+    # "unsupported" is the scorecard's word for a hypothesis the evidence
+    # contradicts; "not supported" is its word for one the evidence simply
+    # does not carry. Both read the same in a table, and the distinction
+    # lives in the caveat printed under it.
     "unsupported": "**Not supported**",
+    "not supported": "**Not supported**",
     "measured": "**Measured**",
     "not yet testable": "**Not yet testable**",
 }
@@ -114,18 +119,56 @@ def build(findings: dict) -> str:
     w("- The **engine works** and is tested: "
       f"{tests['total']} automated tests across {tests['modules']} modules, "
       "green on Python 3.11, 3.12 and 3.13.")
-    w("- The two hypotheses that **do not need a language model** — "
-      "termination and context")
-    w("  compression — are **answered by measurement**.")
-    w("- The three that **do** need one — correctness, specification "
-      "coverage, cost per")
-    w("  success — are **not yet answered**. The instrument to answer them "
-      "is built and")
-    w("  validated; no sweep against a real model has been run.")
-    w("")
-    w("That last point is the main limitation of this report, and it is "
-      "stated here rather")
-    w("than buried in section 7.")
+    comparison = findings.get("comparison", {})
+    conditions = comparison.get("conditions", {})
+    if comparison.get("measures_a_model") and {"A", "C"} <= set(conditions):
+        a, c = conditions["A"], conditions["C"]
+        ratio = (c["cost_per_success"] / a["cost_per_success"]
+                 if a.get("cost_per_success") else 0)
+        w("- **Termination and context compression are supported.** Both "
+          "were answered by")
+        w("  measurement, and the live sweep settled the half of termination "
+          "that random")
+        w("  input could not: "
+          f"{comparison.get('cap_exit_share', 0) * 100:.1f}% of engine runs "
+          "ended at the iteration cap,")
+        w("  against a clause requiring under 10%.")
+        w("- **Correctness and cost are answered, and the answer is no.** "
+          "Every condition")
+        w("  solved every task — a single model call included — so there "
+          "was no difference")
+        w(f"  for role separation to make. The engine costs {ratio:.1f}x "
+          f"more per successful")
+        w(f"  task (${c['cost_per_success']:.5f} against "
+          f"${a['cost_per_success']:.5f}) and returns no measurable gain.")
+        w("- **Specification coverage is still unanswered**, and not for "
+          "want of a model:")
+        w("  the benchmark scores what a program does, and no metric in it "
+          "scores whether a")
+        w("  specification covered what was asked for.")
+        w("")
+        w("The main limitation of this report is no longer a missing run. It "
+          "is that the")
+        w("benchmark saturated: with every condition at 100%, no statistical "
+          "test can")
+        w("separate them, so the correctness result is evidence about these "
+          "tasks as much")
+        w("as about the architecture. Section 7 says what would be needed to "
+          "test it")
+        w("properly. This is stated here rather than buried.")
+    else:
+        w("- The two hypotheses that **do not need a language model** — "
+          "termination and context")
+        w("  compression — are **answered by measurement**.")
+        w("- The three that **do** need one — correctness, specification "
+          "coverage, cost per")
+        w("  success — are **not yet answered**. The instrument to answer "
+          "them is built and")
+        w("  validated; no sweep against a real model has been run.")
+        w("")
+        w("That last point is the main limitation of this report, and it is "
+          "stated here rather")
+        w("than buried in section 7.")
     w("")
 
     # ------------------------------------------------------------ design
