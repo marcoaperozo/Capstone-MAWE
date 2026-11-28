@@ -108,11 +108,60 @@ Everything runs on the mock by default. To use a real provider:
 cp .env.example .env
 # edit .env:
 #   MAWE_PROVIDER=anthropic
+#   MAWE_MODEL=claude-sonnet-5-5
 #   ANTHROPIC_API_KEY=sk-ant-...
 pip install anthropic
 ```
 
 `.env` is gitignored. **Never commit an API key.**
+
+### Spend a few cents before spending the sweep
+
+```bash
+python scripts/live_smoke.py
+```
+
+Three gates, in order: one raw API call, then one full engine run on one task
+scored by the hidden tests, then a projection of the whole sweep's cost
+extrapolated from what that run actually used. Each gate has to pass before
+the next is attempted, and the script stops at the first failure rather than
+continuing to bill. Total cost, a few cents.
+
+The projection matters more than it sounds. The sweep's own estimate assumes
+1800 tokens per call, a figure picked to be pessimistic because nothing better
+existed before a real model had ever run. One measured run replaces it with
+arithmetic.
+
+### The sweep
+
+```bash
+python scripts/week11_experiment.py --provider anthropic --reps 3
+```
+
+240 runs, serial, over an hour of billed work. It appends every finished run
+to a `.jsonl` checkpoint as it completes, so an interruption costs the run in
+flight and nothing else:
+
+```bash
+python scripts/week11_experiment.py --provider anthropic --reps 3 --resume docs/results/sweep-anthropic-<stamp>.jsonl
+```
+
+Resumed runs are reused, not re-paid for.
+
+### Two things that are easy to get wrong here
+
+**The rate card follows the model, not the provider.** Rates live in
+`bench.experiment.MODEL_PRICING`, keyed by model id. They used to be keyed by
+provider name, with `anthropic` fixed at $3/$15 — correct for the Sonnet of
+the day, and silently 50% high the moment the default model changed. A price
+that is not checked against the model that produced the tokens is not a
+measurement.
+
+**The Messages API has no `temperature`.** It was removed in Anthropic SDK
+2.x, and passing one raises `TypeError` before the request is sent. The
+adapter accepts the argument for protocol compatibility and does not forward
+it; `applies_temperature` is `False`, and a sweep's metadata records `null`
+rather than claiming a setting that was never applied.
 
 ## How the Reviewer avoids rubber-stamping
 
@@ -223,12 +272,21 @@ and the implementations are verified rather than assumed.
 | H2 | role separation produces better spec coverage | **not yet testable** |
 | H3 | the improvement is worth its cost per success | **not yet testable** |
 
-H1–H3 need a real API key. The instrument that answers them is built and
-validated — the benchmark, the baselines, the scoring, the statistics — but no
-sweep against a model has been run, and the Anthropic and OpenAI adapters have
-never executed against a live API. That is the project's main limitation and
-the first thing [`docs/reports/FINAL-REPORT.md`](docs/reports/FINAL-REPORT.md)
-says.
+H1–H3 need a sweep against a real model, and no such sweep has been run. The
+instrument that answers them is built and validated — the benchmark, the
+baselines, the scoring, the statistics — and the path to a live run is in
+place: the Anthropic adapter is covered by tests against a fake SDK
+(`tests/test_real_providers.py`), pricing is resolved from the model that
+actually ran, and the sweep checkpoints every finished run so an interruption
+does not throw away what it has already paid for. What remains is a funded key
+and about an hour of wall clock. Start with `python scripts/live_smoke.py`,
+which spends a few cents to prove the chain end to end before the sweep is
+launched.
+
+Those adapters have still never executed against a live API. A fake SDK
+catches the shape of a call, not what a real endpoint does with it. That is
+the project's main limitation and the first thing
+[`docs/reports/FINAL-REPORT.md`](docs/reports/FINAL-REPORT.md) says.
 
 Every figure in the report and its deck is generated from
 `docs/reports/findings.json`, which `scripts/week12_final_check.py` writes from

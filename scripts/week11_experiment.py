@@ -45,7 +45,9 @@ from mawe.bench import report as reporting  # noqa: E402
 from mawe.bench.experiment import (  # noqa: E402
     Pricing,
     from_json,
+    from_jsonl,
     metadata_for,
+    pricing_for,
     run_condition,
     to_csv,
     to_json,
@@ -61,12 +63,8 @@ LINE = "=" * 96
 #: Rates in dollars per million tokens. Recorded in the results file so a cost
 #: column can be recomputed when they change, rather than being a number
 #: nobody can trace.
-PRICING = {
-    "mock": Pricing(0.0, 0.0, "free (fixture)"),
-    "oracle": Pricing(0.0, 0.0, "free (fixture)"),
-    "anthropic": Pricing(3.0, 15.0, "$3/$15 per Mtok"),
-    "openai": Pricing(2.5, 10.0, "$2.50/$10 per Mtok"),
-}
+#: (kept as a name the rest of the script reads; the rates themselves live in
+#: bench.experiment.MODEL_PRICING, keyed by model rather than by provider)
 
 
 def build_conditions(provider_factory, settings: Settings, database_url: str):
@@ -130,6 +128,9 @@ def main(argv=None) -> int:
                         help="skip the sweep and analyse this results file")
     parser.add_argument("--yes", action="store_true",
                         help="do not ask before a paid run")
+    parser.add_argument("--resume", default=None,
+                        help="checkpoint file from an interrupted sweep: "
+                             "its finished runs are reused, not re-paid for")
     args = parser.parse_args(argv)
 
     # ------------------------------------------------ analysis only
@@ -148,7 +149,6 @@ def main(argv=None) -> int:
 
     settings = Settings(max_iterations=args.max_iterations,
                         sandbox_timeout_s=10)
-    pricing = PRICING[args.provider]
 
     if args.provider in ("oracle",):
         def provider_factory():
@@ -161,11 +161,18 @@ def main(argv=None) -> int:
             return get_provider(args.provider)
         provider_label = args.provider
 
+    # The rate card follows the model that will actually run, so a results
+    # file can never quote one model's price against another model's tokens.
+    probe = provider_factory()
+    pricing = pricing_for(args.provider, getattr(probe, "model", "?"))
+    model_label = getattr(probe, "model", "?")
+
     runs = len(tasks) * args.reps * 4
     print(LINE)
     print("WEEK 11 - the Phase 4 experiment")
     print(LINE)
     print(f"  provider     : {provider_label}")
+    print(f"  model        : {model_label}")
     print(f"  tasks        : {len(tasks)}")
     print(f"  repetitions  : {args.reps}")
     print(f"  iteration cap: {args.max_iterations}")
@@ -188,11 +195,32 @@ def main(argv=None) -> int:
     db = make_engine("sqlite://")
     task_ids = seed(db)
 
+    # ------------------------------------------------ the checkpoint
+    # Every finished run is appended here the moment it completes. A paid
+    # sweep is an hour or more of billed work, and the failure that actually
+    # happens - a dropped connection, a closed laptop, a Ctrl-C - arrives
+    # partway through. Without this the money spent before the interruption
+    # buys nothing.
+    out_dir = Path(args.out) if args.out else ROOT / "docs" / "results"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    stamp = time.strftime("%Y%m%d-%H%M%S")
+    name = f"sweep-{args.provider}-{stamp}"
+
+    if args.resume:
+        checkpoint = Path(args.resume)
+        finished = from_jsonl(checkpoint)
+        print(f"\n  resuming {checkpoint}: {len(finished)} runs already "
+              f"done, {runs - len(finished)} to go")
+    else:
+        checkpoint = out_dir / f"{name}.jsonl"
+        finished = {}
+
     # ------------------------------------------------ the sweep
     print()
     print(LINE)
     print("running")
     print(LINE)
+    print(f"  checkpoint: {checkpoint}")
     all_rows = []
     started = time.time()
     for label, factory in build_conditions(provider_factory, settings,
@@ -208,7 +236,8 @@ def main(argv=None) -> int:
 
         rows = run_condition(label, factory, tasks, repetitions=args.reps,
                              pricing=pricing, task_ids=task_ids,
-                             on_row=progress)
+                             on_row=progress, checkpoint=checkpoint,
+                             done=finished)
         all_rows.extend(rows)
         solved = sum(1 for r in rows if r.success)
         errors = sum(1 for r in rows if r.error)
@@ -222,11 +251,7 @@ def main(argv=None) -> int:
     print(f"\n  {len(all_rows)} runs in {time.time() - started:.0f}s")
 
     # ------------------------------------------------ save
-    out_dir = Path(args.out) if args.out else ROOT / "docs" / "results"
-    out_dir.mkdir(parents=True, exist_ok=True)
-    stamp = time.strftime("%Y%m%d-%H%M%S")
-    name = f"sweep-{args.provider}-{stamp}"
-    metadata = metadata_for(settings, provider_factory(), pricing, args.reps)
+    metadata = metadata_for(settings, probe, pricing, args.reps)
     metadata["tasks"] = [t.slug for t in tasks]
     metadata["fixture_quality"] = (args.quality if args.provider == "oracle"
                                    else None)

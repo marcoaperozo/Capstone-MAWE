@@ -10,7 +10,7 @@ uvicorn>=0.30
 httpx>=0.27          # also used by the API tests
 
 # optional providers - install only what you use
-# anthropic>=0.40
+anthropic>=2.0            # real-model runs (Phase 4); not needed for CI or the demo
 # openai>=1.50
 
 # poster generation (docs/poster/build_poster.py)
