@@ -3,6 +3,12 @@
     python scripts/live_demo.py
     python scripts/live_demo.py "a command line tool that converts roman numerals"
     python scripts/live_demo.py --provider mock      # free, scripted, no key
+    python scripts/live_demo.py "a maze solver" --save
+
+`--save` keeps the program the Developer wrote. Without it the files live in
+a sandbox directory that is deleted when the run ends, which is right for a
+240-run sweep and wrong in front of an audience: the first thing anyone asks
+after watching this is to see the code, and "it is gone" is a poor answer.
 
 This is the demo to run in front of an audience. It prints each agent's turn
 as it happens - the Product Manager's specification, the Developer's files,
@@ -31,6 +37,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from mawe.bench.experiment import pricing_for  # noqa: E402
+from mawe.sandbox.runner import write_files  # noqa: E402
 from mawe.config import Settings  # noqa: E402
 from mawe.engine import Engine  # noqa: E402
 
@@ -48,6 +55,45 @@ def wrap(text: str, indent: str = "      ", width: int = WIDE) -> str:
                                    initial_indent=indent,
                                    subsequent_indent=indent)
                      for line in str(text).splitlines() or [""])
+
+
+def slug(prompt: str, words: int = 4, limit: int = 40) -> str:
+    """A short directory name taken from the request itself."""
+    import re
+    filler = {"a", "an", "the", "that", "and", "or", "to", "of", "with",
+              "for", "in", "it", "its", "is", "program", "tool", "function",
+              "script", "command", "line", "simple", "python", "takes",
+              "given", "then"}
+    found = re.findall(r"[a-z0-9]+", prompt.lower())
+    parts = [w for w in found if w not in filler][:words] or found[:words]
+    return ("-".join(parts) or "demo")[:limit].strip("-") or "demo"
+
+
+def save_files(files, directory: Path, prompt: str) -> None:
+    """Write the approved program somewhere the audience can open it.
+
+    `write_files` is the sandbox's own writer, reused here because the paths
+    come from a language model: it refuses any path that climbs out of the
+    directory it was given.
+    """
+    if not files:
+        print("  saved : nothing to save")
+        return
+    directory.mkdir(parents=True, exist_ok=True)
+    try:
+        written = write_files(list(files), str(directory))
+    except (ValueError, OSError) as exc:
+        print(f"  saved : could not save - {exc}")
+        return
+    (directory / "REQUEST.txt").write_text(prompt + "\n", encoding="utf-8")
+    print(f"  saved : {directory}")
+    root = directory.resolve()
+    for path in written:
+        try:
+            shown = Path(path).resolve().relative_to(root)
+        except ValueError:
+            shown = Path(path).name
+        print(f"          {shown}")
 
 
 def banner(step: str, who: str, elapsed: float) -> None:
@@ -179,6 +225,10 @@ def main(argv=None) -> int:
                         help="do not print the source the Developer wrote")
     parser.add_argument("--code-lines", type=int, default=25,
                         help="how much of each file to show")
+    parser.add_argument("--save", nargs="?", const="", default=None,
+                        metavar="DIR",
+                        help="keep the generated program; defaults to "
+                             "demo-output/<prompt>/")
     args = parser.parse_args(argv)
 
     from mawe.llm import get_provider
@@ -223,6 +273,10 @@ def main(argv=None) -> int:
           + (f"{cost * 100:.1f} cents" if cost else "nothing (fixture)"))
     written = ", ".join(f["path"] for f in (result.files or [])) or "none"
     print(f"  files : {written}")
+    if args.save is not None:
+        target = (Path(args.save) if args.save
+                  else ROOT / "demo-output" / slug(args.prompt))
+        save_files(result.files, target, args.prompt)
     print(RULE)
     return 0
 
