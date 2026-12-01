@@ -5,6 +5,32 @@ file is. Keep this open on your phone or printed beside you.
 
 ---
 
+## The five hypotheses, word for word
+
+Memorise these or read them off this page. Slide 3 shows them in short form;
+this is the full wording from the report. The verdicts are on slide 5.
+
+| | Hypothesis | Verdict |
+|---|---|---|
+| **H1** | Role separation produces more correct software than a single model on the same tasks. | not supported |
+| **H2** | Role separation produces better specification coverage. | not yet testable |
+| **H3** | The improvement is worth its cost, measured per *successful* task. | not supported |
+| **H4** | Every run terminates, and fewer than 10% end by hitting the iteration cap. | **supported** |
+| **H5** | Context summarisation cuts prompt size by at least 40% without changing outcomes. | **supported** |
+
+The numbers to quote with each one:
+
+- **H1** — 20/20 solved by the engine, 20/20 by a single model call,
+  McNemar p = 1.00
+- **H2** — no metric exists; the benchmark scores what a program *does*
+- **H3** — $0.060 per success against $0.012, so **4.8 times** the cost
+- **H4** — 100,000 adversarial sequences, 0 over cap; **3.3%** cap exits on
+  real runs, against a threshold of 10%
+- **H5** — **94%** smaller prompts at 80 iterations, against a threshold of
+  40%, outcomes unchanged
+
+---
+
 ## 0 · Five minutes before you start
 
 Open a PowerShell window and get it ready:
@@ -98,9 +124,29 @@ the bold line in each is the one that matters.
 
 ### Slide 3 · Initial Expectation
 
+The slide shows all five in short form. **Read them out in full** — this is
+the wording from the report, and it is what you are being graded against:
+
 > We wrote five testable claims down at the start, before building anything.
 > That matters, because it stops you redefining success once the results
-> arrive.
+> arrive. They are:
+>
+> **H1 — Role separation produces more correct software than a single model
+> on the same tasks.**
+>
+> **H2 — Role separation produces better specification coverage.**
+>
+> **H3 — The improvement is worth its cost, measured per successful task.**
+>
+> **H4 — Every run terminates, and fewer than ten percent end by hitting the
+> iteration cap.**
+>
+> **H5 — Context summarisation cuts prompt size by at least forty percent
+> without changing outcomes.**
+>
+> Notice that H4 and H5 have numbers in them — under ten percent, at least
+> forty percent. We set those thresholds before we measured, so we could not
+> move the goalposts afterwards.
 >
 > We expected H1 and H3 — correctness and cost — to be the headline.
 > **They are. Just not in the direction we expected.**
@@ -122,11 +168,20 @@ the bold line in each is the one that matters.
 
 > Here is every hypothesis with its verdict and the evidence.
 >
-> H4 and H5 are supported. The loop always terminates — a hundred thousand
-> adversarial sequences, none exceeded the cap — and compression cuts prompt
-> size by 94%.
+> **H4 is supported.** Every run terminates, and 3.3% ended at the cap —
+> the threshold we set was under ten percent.
 >
-> H1 and H3 are not supported. Same tasks solved, 4.8 times the cost.
+> **H5 is supported.** Compression cut prompt size by 94% at eighty
+> iterations — the threshold we set was forty percent — and the ablation
+> solved exactly the same tasks, so nothing was lost.
+>
+> **H1 is not supported.** The engine solved 20 of 20 tasks. A single model
+> call also solved 20 of 20. McNemar p equals 1.00.
+>
+> **H3 is not supported.** Six cents per successful task against one and a
+> quarter cents — 4.8 times the cost, for the same twenty tasks.
+>
+> **H2 we could not test**, and I will come back to why on the next slide.
 >
 > **The important part is why we call this a ceiling effect rather than a
 > failed design.** We injected defects into working solutions and checked our
