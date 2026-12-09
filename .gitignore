@@ -21,3 +21,6 @@ demo-output/
 
 # ruff cache
 .ruff_cache/
+
+# intermediate of build_submission_pdf.py; the PDF carries the real one
+docs/reports/demo-qr.png

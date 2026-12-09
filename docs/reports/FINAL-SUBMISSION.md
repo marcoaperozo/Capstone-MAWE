@@ -11,7 +11,7 @@ December 2026
 | | |
 |---|---|
 | **Source code** | https://github.com/marcoaperozo/Capstone-MAWE |
-| **Live demo** | see the QR code on this page |
+| **Live demo** | https://youtu.be/zyweDj4HSQQ  (QR code on this page) |
 
 ---
 
@@ -552,7 +552,7 @@ answered H1 instead of explaining why it could not.
 | | |
 |---|---|
 | **Source code repository** | https://github.com/marcoaperozo/Capstone-MAWE |
-| **Live demo** | QR code below |
+| **Live demo** | https://youtu.be/zyweDj4HSQQ |
 
 All 240 runs, the benchmark, the statistical analysis and the 466 automated
 tests are public in the repository and re-runnable without an API key.
