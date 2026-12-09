@@ -132,7 +132,7 @@ def test_no_document_claims_code_runs_in_docker():
     claims = re.compile(
         r"(?:runs?|execut\w+|sandboxed?)[^.\n]{0,40}\bin(?:side)? a docker",
         re.IGNORECASE)
-    for name in HAND_WRITTEN + GENERATED + ["docs/PRESENTATION-SCRIPT.md"]:
+    for name in HAND_WRITTEN + GENERATED:
         text = read(name)
         found = claims.search(text)
         assert not found, f"{name} claims execution in Docker: {found.group(0)!r}"

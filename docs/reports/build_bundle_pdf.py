@@ -31,7 +31,6 @@ FRAME = PAGE + (MARGIN, MARGIN, -MARGIN, -MARGIN)
 #: Markdown documents, in reading order, with the title shown on the divider.
 SECTIONS = [
     ("Abstract", "docs/reports/ABSTRACT.md"),
-    ("Presentation script", "docs/FINAL-PRESENTATION-SCRIPT.md"),
     ("Demo runbook", "docs/SHOW-YOUR-PROFESSOR.md"),
     ("How it works, and how to run it", "docs/HOW-IT-WORKS.md"),
     ("Final report", "docs/reports/FINAL-REPORT.md"),
